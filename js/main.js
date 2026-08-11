@@ -446,3 +446,182 @@ function submitForm(e) {
     topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
 })();
+
+
+/* ══════════════════════════════════════════════════════════════
+   SKILLS — CATEGORY TABS
+   ══════════════════════════════════════════════════════════════ */
+(function () {
+  const bar = document.querySelector('.sk-tabs');
+  if (!bar) return;
+
+  const tabs   = Array.from(bar.querySelectorAll('.sk-tab'));
+  const glider = bar.querySelector('.sk-glider');
+  const panels = Array.from(document.querySelectorAll('.sk-panel'));
+
+  function moveGlider(tab) {
+    if (!glider || !tab) return;
+    glider.style.width = tab.offsetWidth + 'px';
+    glider.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+  }
+
+  function activate(tab, scrollIntoView) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+
+    const key = tab.dataset.tab;
+    panels.forEach(p => {
+      const on = p.dataset.panel === key;
+      // remove + reflow + re-add so the stagger animation replays each time
+      p.classList.remove('is-active');
+      if (on) { void p.offsetWidth; p.classList.add('is-active'); }
+    });
+
+    moveGlider(tab);
+
+    if (scrollIntoView && bar.scrollWidth > bar.clientWidth) {
+      const target = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+      bar.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+    }
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => activate(tab, true));
+
+    // keyboard: arrow keys move between tabs
+    tab.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const i = tabs.indexOf(tab);
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+      next.focus();
+      activate(next, true);
+    });
+  });
+
+  // pointer-tracked glow on the skill cards
+  if (!window.matchMedia('(pointer: coarse)').matches) {
+    document.querySelectorAll('.sk-card').forEach(card => {
+      card.addEventListener('mousemove', e => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+        card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+      });
+    });
+  }
+
+  // position the glider once fonts/layout settle, and on resize
+  const sync = () => moveGlider(bar.querySelector('.sk-tab.is-active'));
+  window.addEventListener('load', sync);
+  window.addEventListener('resize', sync);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sync);
+  requestAnimationFrame(sync);
+
+  // the tab bar starts hidden inside a .ru block — reposition once revealed
+  const skillsSec = document.getElementById('skills');
+  if (skillsSec && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries, obs) => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        setTimeout(sync, 420);
+        obs.unobserve(en.target);
+      });
+    }, { threshold: 0.1 }).observe(skillsSec);
+  }
+})();
+
+
+/* ══════════════════════════════════════════════════════════════
+   PROJECTS — CATEGORY FILTER
+   ══════════════════════════════════════════════════════════════ */
+(function () {
+  const bar = document.querySelector('.pj-tabs');
+  if (!bar) return;
+
+  const tabs   = Array.from(bar.querySelectorAll('.pj-tab'));
+  const glider = bar.querySelector('.pj-glider');
+  const items  = Array.from(document.querySelectorAll('.proj-item'));
+  const empty  = document.getElementById('pjEmpty');
+
+  function moveGlider(tab) {
+    if (!glider || !tab) return;
+    glider.style.width = tab.offsetWidth + 'px';
+    glider.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+  }
+
+  function applyFilter(key) {
+    let shown = 0;
+
+    items.forEach(item => {
+      const cats  = (item.dataset.cat || '').split(/\s+/).filter(Boolean);
+      const match = key === 'all' || cats.includes(key);
+
+      item.classList.remove('pj-in', 'pj-first');
+      item.classList.toggle('pj-hidden', !match);
+
+      if (match) {
+        // restart the entry animation, staggered by position
+        void item.offsetWidth;
+        item.style.animationDelay = (shown * 0.08) + 's';
+        item.classList.add('pj-in');
+        if (shown === 0) item.classList.add('pj-first');
+        shown++;
+      }
+    });
+
+    if (empty) empty.classList.toggle('show', shown === 0);
+  }
+
+  function activate(tab, scrollIntoView) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+
+    applyFilter(tab.dataset.filter);
+    moveGlider(tab);
+
+    if (scrollIntoView && bar.scrollWidth > bar.clientWidth) {
+      const target = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+      bar.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+    }
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => activate(tab, true));
+
+    tab.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const i = tabs.indexOf(tab);
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+      next.focus();
+      activate(next, true);
+    });
+  });
+
+  // set the initial "All" state without replaying animations on load
+  const first = items.find(i => !i.classList.contains('pj-hidden'));
+  if (first) first.classList.add('pj-first');
+
+  const sync = () => moveGlider(bar.querySelector('.pj-tab.is-active'));
+  window.addEventListener('load', sync);
+  window.addEventListener('resize', sync);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sync);
+  requestAnimationFrame(sync);
+
+  const projSec = document.getElementById('projects');
+  if (projSec && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries, obs) => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        setTimeout(sync, 420);
+        obs.unobserve(en.target);
+      });
+    }, { threshold: 0.1 }).observe(projSec);
+  }
+})();
